@@ -1,0 +1,1319 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10121c">
+  <meta name="description" content="A one-tap timing game. Thread the eye, build a streak, and see how far your weave goes in 60 seconds.">
+  <title>Loomwake — A one-tap timing game</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23202d30'/%3E%3Cpath d='M7 8v16m18-16v16M7 11l18 10M7 22l18-11' fill='none' stroke='%23a8f4cf' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #10121c;
+      --panel: #171925;
+      --field: #11141f;
+      --line: #2a2d3c;
+      --text: #f4f2ed;
+      --muted: #abaec0;
+      --mint: #a8f4cf;
+      --amber: #f6cf97;
+      --pink: #f4adbf;
+      font: 16px/1.5 "Aptos", "Segoe UI", system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-width: 280px;
+      min-height: 100vh;
+      color: var(--text);
+      background: radial-gradient(ellipse at 76% 32%, #1b1c2e 0, transparent 56%), var(--background);
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; cursor: pointer; touch-action: manipulation; }
+    button:focus-visible, input:focus-visible, .arena:focus-visible {
+      outline: 2px solid var(--mint);
+      outline-offset: 4px;
+    }
+    button:disabled { cursor: default; opacity: .48; }
+    svg { display: block; }
+    .icon { width: 18px; height: 18px; flex: none; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .shell { width: min(1200px, calc(100% - 96px)); margin-inline: auto; }
+    .topbar {
+      display: flex;
+      min-height: 83px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .wordmark {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: .94rem;
+      font-weight: 740;
+      letter-spacing: -.025em;
+    }
+    .brand-mark {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      color: var(--mint);
+      background: #202d30;
+      border: 1px solid #324947;
+      border-radius: 11px;
+    }
+    .toolbar { display: flex; gap: 8px; }
+    .quiet-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      color: var(--muted);
+      background: transparent;
+      font-size: .825rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .quiet-button:hover:not(:disabled) { color: var(--text); background: #ffffff09; }
+    .settings-button { width: 44px; padding: 0; border-color: var(--line); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(280px, .75fr) minmax(0, 1.25fr);
+      align-items: center;
+      gap: clamp(38px, 6.1vw, 90px);
+      padding-block: clamp(36px, 7vh, 76px) 36px;
+    }
+    .sidebar { min-width: 0; }
+    .heading {
+      margin: 0;
+      font-size: clamp(3.6rem, 6vw, 5.8rem);
+      line-height: .99;
+      font-weight: 770;
+      letter-spacing: -.094em;
+    }
+    .section-heading {
+      margin: 0;
+      font-size: clamp(2.25rem, 4.4vw, 3.85rem);
+      line-height: 1.02;
+      letter-spacing: -.074em;
+    }
+    .intro {
+      max-width: 25ch;
+      margin: 23px 0 12px;
+      font-size: clamp(1.16rem, 2.1vw, 1.5rem);
+      line-height: 1.33;
+      letter-spacing: -.028em;
+    }
+    .intro strong { color: var(--mint); font-weight: 670; }
+    .description {
+      max-width: 34ch;
+      margin: 0;
+      color: var(--muted);
+      font-size: .95rem;
+      line-height: 1.65;
+    }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; }
+    .primary, .secondary {
+      display: inline-flex;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      padding: 0 17px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      font-size: .93rem;
+      font-weight: 750;
+      transition: background .16s, transform .16s;
+    }
+    .primary { color: #12251e; background: var(--mint); }
+    .primary:hover { background: #c4fce0; transform: translateY(-1px); }
+    .primary:active, .secondary:active { transform: translateY(1px); }
+    .secondary { border-color: var(--line); background: #ffffff06; }
+    .secondary:hover { background: #ffffff0e; }
+    .play-button { min-width: 145px; min-height: 54px; font-size: 1rem; padding-inline: 22px; }
+    .shortcut { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: .78rem; }
+    kbd {
+      display: inline-grid;
+      min-height: 23px;
+      place-items: center;
+      padding: 1px 7px;
+      border: 1px solid #3b3e51;
+      border-radius: 5px;
+      color: #d8d9e3;
+      background: #ffffff07;
+      font: 630 .72rem/1.3 ui-monospace, "Cascadia Code", monospace;
+    }
+    .record {
+      display: flex;
+      width: min(100%, 290px);
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 35px;
+      padding: 13px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #1a1c29;
+    }
+    .record-label { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: .82rem; }
+    .record-label .icon { color: var(--amber); width: 17px; height: 17px; }
+    .record strong { color: var(--amber); font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+    .record strong[data-empty] { color: var(--muted); }
+    .session-label { margin: 14px 0 0; color: var(--muted); font-size: .8rem; }
+    .combo-display { display: flex; gap: 5px; margin: 22px 0 7px; }
+    .combo-display span { height: 5px; width: 20px; border-radius: 8px; background: var(--line); }
+    .combo-display span.filled { background: var(--mint); }
+    .combo-note { margin: 0; color: var(--muted); font-size: .85rem; }
+    .results-score {
+      display: block;
+      margin-top: 14px;
+      color: var(--mint);
+      font-size: clamp(3.25rem, 6.1vw, 5.3rem);
+      font-weight: 750;
+      line-height: 1;
+      letter-spacing: -.075em;
+      font-variant-numeric: tabular-nums;
+    }
+    .results-note { margin-top: 10px; }
+    .results-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin: 18px 0 0;
+    }
+    .results-stats > div { min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #1a1c29; }
+    .results-stats dt { color: var(--muted); font-size: .73rem; }
+    .results-stats dd { margin: 0; font-weight: 720; font-variant-numeric: tabular-nums; }
+    .result-coaching { margin-top: 13px; }
+
+    .game {
+      min-width: 0;
+      border: 1px solid #38394e;
+      border-radius: 19px;
+      background: var(--panel);
+      box-shadow: 0 24px 76px #090a135c, inset 0 1px #ffffff07;
+    }
+    .game-hud {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      min-height: 73px;
+      padding: 12px 21px;
+      align-items: center;
+      gap: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .game-hud > div:nth-child(2) { text-align: center; }
+    .game-hud > div:last-child { text-align: right; }
+    .hud-label { display: block; color: var(--muted); font-size: .65rem; font-weight: 730; letter-spacing: .15em; text-transform: uppercase; }
+    .hud-value { display: block; font-size: clamp(1.18rem, 2.5vw, 1.54rem); font-weight: 735; line-height: 1.2; letter-spacing: -.045em; }
+    .hud-value[data-urgent] { color: var(--amber); }
+    .hud-value[data-combo] { color: var(--mint); }
+    .board-shell {
+      position: relative;
+      isolation: isolate;
+      background: var(--field);
+      border-block: 1px solid #2b2f41;
+    }
+    .arena {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: clamp(370px, 51vh, 504px);
+      overflow: hidden;
+      border: 0;
+      padding: 0;
+      border-radius: 0;
+      background:
+        radial-gradient(ellipse at 50% 52%, #212d3f88, transparent 69%),
+        radial-gradient(circle, #b3bae121 1px, transparent 1.2px) center / 20px 20px,
+        linear-gradient(145deg, #1a1c2d, #10131e 74%);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .arena:focus-visible { outline-offset: -4px; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .board-tag {
+      position: absolute;
+      top: 16px;
+      left: 17px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      color: #bfc5d4;
+      font-size: .68rem;
+      font-weight: 740;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+    .board-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px #a8f4cf8c; }
+    .shot-feedback {
+      position: absolute;
+      inset: auto 0 15px;
+      min-height: 28px;
+      pointer-events: none;
+      text-align: center;
+      font-size: .92rem;
+      font-weight: 780;
+      letter-spacing: .02em;
+      text-shadow: 0 2px 10px #10121c;
+    }
+    .shot-feedback[data-tone="hit"] { color: var(--mint); }
+    .shot-feedback[data-tone="perfect"] { color: var(--amber); }
+    .shot-feedback[data-tone="miss"] { color: var(--pink); }
+    .shot-feedback[data-tone="guide"] { color: var(--text); }
+    .new-best {
+      position: absolute;
+      top: 14px;
+      right: 15px;
+      padding: 3px 7px;
+      border: 1px solid #6e583c;
+      border-radius: 5px;
+      color: var(--amber);
+      background: #302719;
+      font-size: .65rem;
+      font-weight: 750;
+      pointer-events: none;
+    }
+    .pause-overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      background: #10121cc9;
+    }
+    .pause-card {
+      display: grid;
+      justify-items: center;
+      max-width: 100%;
+      padding: 22px;
+      text-align: center;
+      background: #1a1d2a;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+    .pause-card h2 { margin: 0; font-size: 1.6rem; letter-spacing: -.035em; }
+    .pause-card p { margin: 5px 0 13px; font-size: .86rem; color: var(--muted); }
+    .pause-card .primary { min-width: 112px; }
+    .board-footer {
+      display: flex;
+      min-height: 57px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 9px;
+      padding-inline: 13px;
+    }
+    .play-hint { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: .8rem; }
+    .play-hint::before { content: "◇"; color: var(--mint); font-size: 1rem; line-height: 1; }
+    .board-tools { display: flex; flex-shrink: 0; gap: 3px; }
+    .board-tools button { padding-inline: 8px; }
+    .bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 15px 0 22px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .75rem;
+    }
+    .bottom button { min-height: 36px; margin: -5px -8px -5px 0; padding-inline: 8px; font-size: .75rem; }
+
+    dialog {
+      width: min(390px, calc(100% - 28px));
+      max-height: calc(100% - 28px);
+      padding: 20px;
+      color: var(--text);
+      background: #1b1e2c;
+      border: 1px solid #41445a;
+      border-radius: 14px;
+      box-shadow: 0 24px 65px #0009;
+    }
+    dialog::backdrop { background: #090a12bd; }
+    .dialog-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .dialog-title h2 { font-size: 1.3rem; letter-spacing: -.035em; margin: 0; }
+    .close-dialog { width: 44px; padding-inline: 0; }
+    .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 52px; border-bottom: 1px solid var(--line); font-size: .92rem; }
+    .setting-row:last-child { border-bottom: 0; }
+    .setting-row input { width: 21px; height: 21px; accent-color: var(--mint); cursor: pointer; }
+    .dialog-text { color: var(--muted); font-size: .9rem; }
+    .share-field { width: 100%; padding: 10px; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 7px; }
+    .share-status { min-height: 1.4em; margin: 7px 0 0; color: var(--mint); font-size: .8rem; }
+    .fatal-message { padding: 15px; color: var(--amber); }
+
+    @media (max-width: 970px) {
+      .shell { width: calc(100% - 52px); }
+      .layout { gap: 34px; }
+    }
+    @media (max-width: 700px) {
+      .shell { width: calc(100% - 30px); }
+      .topbar { min-height: 62px; }
+      .layout { grid-template-columns: 1fr; gap: 19px; padding-block: 21px; }
+      .heading { font-size: clamp(2.9rem, 10vw, 4.3rem); }
+      .section-heading { font-size: 2.3rem; }
+      .intro { margin-top: 8px; max-width: none; font-size: 1.11rem; }
+      .description { max-width: none; font-size: .89rem; }
+      .actions { margin-top: 15px; gap: 8px; }
+      .play-button { min-height: 46px; min-width: 112px; }
+      .record { margin-top: 15px; max-width: 228px; padding-block: 7px; }
+      .game { border-radius: 14px; }
+      .game-hud { min-height: 56px; padding: 8px 13px; }
+      .arena { height: clamp(290px, 48vh, 445px); }
+      .board-footer { min-height: 51px; padding-inline: 9px; }
+      .board-tag { top: 10px; left: 12px; }
+      .new-best { top: 9px; right: 9px; }
+      .shot-feedback { bottom: 9px; }
+      body[data-state="playing"] .sidebar, body[data-state="paused"] .sidebar { display: none; }
+      body[data-state="playing"] .arena, body[data-state="paused"] .arena { height: clamp(295px, calc(100svh - 222px), 540px); }
+      body[data-state="tutorial"] .record { display: none; }
+      .results-score { font-size: 3.3rem; margin-top: 7px; }
+      .results-stats { margin-top: 12px; }
+      .bottom { padding-top: 11px; }
+    }
+    @media (max-width: 370px) {
+      .toolbar { gap: 2px; }
+      .toolbar .quiet-button { padding-inline: 7px; }
+      .toolbar .settings-button { padding: 0; }
+      .play-hint { font-size: .71rem; }
+      .board-tools .quiet-button { padding-inline: 5px; }
+    }
+    @media (orientation: landscape) and (max-height: 540px) {
+      .shell { width: calc(100% - 32px); }
+      .topbar { min-height: 52px; }
+      .layout { grid-template-columns: minmax(210px, .72fr) minmax(0, 1.28fr); gap: 20px; padding-block: 11px; }
+      .heading { font-size: clamp(2.5rem, 6vw, 3.55rem); }
+      .section-heading { font-size: 2rem; }
+      .intro { margin: 8px 0; font-size: 1.06rem; }
+      .description { font-size: .83rem; }
+      .actions, .record, .combo-display { margin-top: 12px; }
+      .game-hud { min-height: 46px; padding: 5px 13px; }
+      .board-footer { min-height: 44px; }
+      .arena, body[data-state="playing"] .arena, body[data-state="paused"] .arena {
+        height: clamp(146px, calc(100svh - 162px), 378px);
+      }
+      .board-tag { top: 8px; left: 10px; }
+      .shot-feedback { bottom: 4px; }
+    }
+    @media (orientation: landscape) and (max-height: 540px) and (max-width: 700px) {
+      body[data-state="playing"] .game, body[data-state="paused"] .game { grid-column: 1 / -1; }
+    }
+    @media (pointer: coarse) {
+      .shortcut { display: none; }
+    }
+    html[data-reduced-motion] *, html[data-reduced-motion] *::before, html[data-reduced-motion] *::after { transition: none !important; }
+  </style>
+</head>
+<body data-state="ready">
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="i-loom" viewBox="0 0 24 24"><path d="M4 5v14m16-14v14M4 7l16 9M4 17l16-9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="#202d30" stroke="currentColor" stroke-width="1.4"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6l-5 4H3zm12-1a4 4 0 010 6m2.5-8.5a7.8 7.8 0 010 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6l-5 4H3zm13 0 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h6m4 0h6M4 17h10m4 0h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12m6-12v12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-medal" viewBox="0 0 24 24"><path d="m8 13-2 7 4-1 2 2 1.5-6M16 13l2 7-4-1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M6 12H5v8h14v-8h-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m7 7 10 10m0-10L7 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <header class="shell topbar">
+    <div class="wordmark"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-loom"/></svg></span>Loomwake</div>
+    <div class="toolbar">
+      <button class="quiet-button" id="sound-button" type="button" title="Mute sound">
+        <svg class="icon" aria-hidden="true"><use id="sound-icon" href="#i-sound"/></svg><span id="sound-label">Sound on</span>
+      </button>
+      <button class="quiet-button settings-button" id="settings-button" type="button" aria-label="Settings">
+        <svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="shell layout">
+    <div class="sidebar">
+      <section id="welcome" aria-labelledby="game-title">
+        <h1 class="heading" id="game-title">Loomwake</h1>
+        <p class="intro">Tap when the thread crosses <strong>the glowing eye.</strong></p>
+        <p class="description">Every shot starts where the last one lands. See how far your weave goes in 60 seconds.</p>
+        <div class="actions">
+          <button type="button" class="primary play-button" id="play"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play</button>
+          <span class="shortcut">or <kbd>Space</kbd></span>
+        </div>
+      </section>
+      <section id="practice-panel" aria-labelledby="practice-title" hidden>
+        <h2 class="section-heading" id="practice-title">Thread the eye</h2>
+        <p class="intro">Tap as the line passes through the circle.</p>
+        <p class="description">The eye lights up when the thread is in range. Land one weave to start your run.</p>
+      </section>
+      <section id="run-panel" aria-labelledby="run-title" hidden>
+        <h2 class="section-heading" id="run-title">Keep the streak</h2>
+        <p class="intro" id="run-rule">Thread the eye to score.</p>
+        <p class="description">Land consecutive hits to multiply your points. Thread closer to the center for a Perfect.</p>
+        <div class="combo-display" id="combo-display" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <p class="combo-note" id="combo-note">4 hits for a 2× multiplier</p>
+      </section>
+      <section id="results" aria-labelledby="results-title" hidden>
+        <h2 class="section-heading" id="results-title">Time’s up</h2>
+        <output class="results-score" id="result-score" aria-label="Final score">0</output>
+        <p class="description results-note" id="result-note"></p>
+        <dl class="results-stats">
+          <div><dt>Accuracy</dt><dd id="result-accuracy">0%</dd></div>
+          <div><dt>Perfects</dt><dd id="result-perfects">0</dd></div>
+          <div><dt>Best streak</dt><dd id="result-streak">0</dd></div>
+        </dl>
+        <p class="description result-coaching" id="result-coaching"></p>
+        <div class="actions">
+          <button type="button" class="primary" id="replay"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play again</button>
+          <button type="button" class="secondary" id="share"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>Share score</button>
+        </div>
+        <p class="share-status" id="share-status" role="status" hidden></p>
+        <p class="session-label" id="session-summary"></p>
+      </section>
+      <div class="record" id="record">
+        <span class="record-label"><svg class="icon" aria-hidden="true"><use href="#i-medal"/></svg>Personal best</span>
+        <strong id="best-score" data-empty>—</strong>
+      </div>
+    </div>
+
+    <section class="game" aria-label="Game board">
+      <div class="game-hud">
+        <div><span class="hud-label">Score</span><output id="score" class="hud-value" aria-live="off">0</output></div>
+        <div><span class="hud-label">Time</span><output id="timer" class="hud-value" aria-live="off">1:00</output></div>
+        <div><span class="hud-label">Streak</span><output id="streak" class="hud-value" aria-live="off">0 × 1</output></div>
+      </div>
+      <div class="board-shell">
+        <button type="button" class="arena" id="arena" aria-label="Play Loomwake" aria-describedby="play-hint">
+          <canvas id="canvas" aria-hidden="true"></canvas>
+        </button>
+        <span class="board-tag" id="board-tag" aria-hidden="true">Ready</span>
+        <span class="new-best" id="new-best" aria-hidden="true" hidden>New best</span>
+        <span class="shot-feedback" id="shot-feedback" aria-hidden="true"></span>
+        <div class="pause-overlay" id="pause-overlay" hidden>
+          <div class="pause-card">
+            <h2>Paused</h2>
+            <p id="pause-note">Your weave is waiting.</p>
+            <button type="button" class="primary" id="resume"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Resume</button>
+          </div>
+        </div>
+      </div>
+      <div class="board-footer">
+        <span class="play-hint" id="play-hint">Tap or press Space to play</span>
+        <div class="board-tools">
+          <button type="button" class="quiet-button" id="skip" hidden>Skip practice</button>
+          <button type="button" class="quiet-button" id="pause" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Pause</button>
+        </div>
+      </div>
+      <p class="fatal-message" id="canvas-error" hidden>This browser could not open the game canvas.</p>
+      <noscript><p class="fatal-message">Enable JavaScript to play Loomwake.</p></noscript>
+    </section>
+  </main>
+
+  <footer class="shell bottom">
+    <span>Personal bests save on this device</span>
+    <button type="button" class="quiet-button" id="practice">Practice</button>
+  </footer>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-title"><h2 id="settings-title">Settings</h2><form method="dialog"><button class="quiet-button close-dialog" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form></div>
+    <label class="setting-row">Sound effects <input type="checkbox" id="sound-setting"></label>
+    <label class="setting-row">Reduce motion <input type="checkbox" id="motion-setting"></label>
+    <label class="setting-row" id="haptic-row" hidden>Haptic feedback <input type="checkbox" id="haptic-setting"></label>
+  </dialog>
+
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <div class="dialog-title"><h2 id="share-title">Share score</h2><form method="dialog"><button class="quiet-button close-dialog" aria-label="Close share score"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form></div>
+    <p class="dialog-text">Copy this text to share your run.</p>
+    <input class="share-field" id="share-text" aria-label="Score to copy" readonly>
+  </dialog>
+  <div class="sr-only" id="announcement" role="status" aria-atomic="true"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+      const canvas = $("canvas");
+      const context = canvas.getContext("2d");
+      const arena = $("arena");
+      const storageKey = "loomwake.v1";
+      const width = 480;
+      const height = 560;
+      const rails = [56, 424];
+      const lower = 68;
+      const upper = 492;
+      const duration = 60;
+      const mint = "#a8f4cf";
+      const amber = "#f6cf97";
+      const rose = "#f4adbf";
+      const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+      const touchInput = matchMedia("(pointer: coarse)");
+      const number = new Intl.NumberFormat("en");
+      const practiceTier = { speed: 155, radius: 26, doubleEvery: 0 };
+      const tiers = [
+        { speed: 200, radius: 18, doubleEvery: 0 },
+        { speed: 255, radius: 16, doubleEvery: 5 },
+        { speed: 320, radius: 13, doubleEvery: 3 },
+      ];
+      const defaultSave = { best: 0, tutorialDone: false, sound: true, haptics: false, reducedMotion: null };
+      const save = loadSave() ?? { ...defaultSave };
+
+      let mode = "ready";
+      let pausedMode = null;
+      let run;
+      let shot;
+      let traces = [];
+      let particles = [];
+      let feedback = null;
+      let between = 0;
+      let pendingPracticeStart = false;
+      let lastFrame = null;
+      let previewTime = 0;
+      let previousClock = -1;
+      let completedRuns = 0;
+      let seed = 0;
+      let dirty = true;
+      let view = { width: 0, height: 0, ratio: 1 };
+      let audioContext;
+      let audioBus;
+      let suspendedByVisibility = false;
+      let storageWritable = true;
+
+      function loadSave() {
+        try {
+          const stored = JSON.parse(localStorage.getItem(storageKey));
+          if (!stored || typeof stored !== "object") return null;
+          return {
+            best: Number.isSafeInteger(stored.best) && stored.best >= 0 ? stored.best : 0,
+            tutorialDone: stored.tutorialDone === true,
+            sound: stored.sound !== false,
+            haptics: stored.haptics === true,
+            reducedMotion: typeof stored.reducedMotion === "boolean" ? stored.reducedMotion : null,
+          };
+        } catch {
+          return null;
+        }
+      }
+
+      function mergeSaved(current, preferences = {}) {
+        const best = Math.max(save.best, current.best);
+        const tutorialDone = save.tutorialDone || current.tutorialDone;
+        Object.assign(save, current, preferences, { best, tutorialDone });
+      }
+
+      function persist(preferences) {
+        mergeSaved(storageWritable ? loadSave() ?? save : save, preferences);
+        if (!storageWritable) return;
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(save));
+        } catch {
+          storageWritable = false;
+        }
+      }
+
+      function reducedMotion() {
+        return save.reducedMotion ?? motionPreference.matches;
+      }
+
+      function refreshPreferences() {
+        $("sound-button").title = save.sound ? "Mute sound" : "Enable sound";
+        $("sound-label").textContent = save.sound ? "Sound on" : "Sound off";
+        $("sound-icon").setAttribute("href", save.sound ? "#i-sound" : "#i-muted");
+        $("sound-setting").checked = save.sound;
+        $("motion-setting").checked = reducedMotion();
+        $("haptic-setting").checked = save.haptics;
+        document.documentElement.toggleAttribute("data-reduced-motion", reducedMotion());
+        if (reducedMotion()) particles = [];
+        if (audioBus) audioBus.gain.value = save.sound ? 0.5 : 0;
+        dirty = true;
+      }
+
+      function unlockAudio() {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!save.sound || !Audio) return;
+        try {
+          if (!audioContext) {
+            audioContext = new Audio();
+            audioBus = audioContext.createGain();
+            audioBus.gain.value = 0.5;
+            audioBus.connect(audioContext.destination);
+          }
+          if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+        } catch {
+          // The game can be played with visual feedback alone.
+        }
+      }
+
+      function sound(kind) {
+        if (!save.sound || audioContext?.state !== "running") return;
+        const notes = {
+          start: [[392, 0, .08], [587, .05, .14]],
+          hit: [[523, 0, .09], [784, .035, .10]],
+          perfect: [[587, 0, .1], [880, .035, .12], [1175, .074, .16]],
+          miss: [[165, 0, .115]],
+          guide: [[660, 0, .06]],
+          finish: [[659, 0, .11], [523, .08, .12], [392, .15, .21]],
+        };
+        const start = audioContext.currentTime;
+        for (const [pitch, delay, length] of notes[kind]) {
+          const oscillator = audioContext.createOscillator();
+          const envelope = audioContext.createGain();
+          const time = start + delay;
+          oscillator.type = kind === "miss" ? "triangle" : "sine";
+          oscillator.frequency.setValueAtTime(pitch, time);
+          if (kind === "miss") oscillator.frequency.exponentialRampToValueAtTime(105, time + length);
+          envelope.gain.setValueAtTime(.001, time);
+          envelope.gain.exponentialRampToValueAtTime(kind === "guide" ? .045 : .14, time + .014);
+          envelope.gain.exponentialRampToValueAtTime(.001, time + length);
+          oscillator.connect(envelope);
+          envelope.connect(audioBus);
+          oscillator.start(time);
+          oscillator.stop(time + length + .02);
+          oscillator.onended = () => {
+            oscillator.disconnect();
+            envelope.disconnect();
+          };
+        }
+      }
+
+      function random() {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+
+      function makeShot(side, anchorY, startY, tier, ordinal) {
+        const anchor = { x: rails[side], y: anchorY };
+        const targetX = rails[1 - side];
+        const direction = startY <= (lower + upper) / 2 ? 1 : -1;
+        const idealY = startY + direction * (116 + 52 * random());
+        const double = tier.doubleEvery > 0 && ordinal % tier.doubleEvery === 0;
+        const fractions = double ? [.38, .65] : [.4 + .24 * random()];
+        const dx = targetX - anchor.x;
+        const dy = idealY - anchor.y;
+        const length = Math.hypot(dx, dy);
+        const eyes = fractions.map((fraction, index) => {
+          const normal = double ? (index === 0 ? -.3 : .3) * tier.radius : 0;
+          return {
+            x: anchor.x + dx * fraction - dy * normal / length,
+            y: anchor.y + dy * fraction + dx * normal / length,
+            radius: tier.radius,
+          };
+        });
+        const next = { side, anchor, targetX, startY, idealY, direction, eyes, speed: tier.speed, age: 0, inRange: false };
+        next.sample = sampleShot(next);
+        return next;
+      }
+
+      function sampleShot(current) {
+        const span = upper - lower;
+        const offset = current.startY - lower + current.age * current.speed * current.direction;
+        const phase = ((offset % (2 * span)) + 2 * span) % (2 * span);
+        const y = lower + (phase <= span ? phase : 2 * span - phase);
+        const direction = phase < span ? current.direction : -current.direction;
+        const dx = current.targetX - current.anchor.x;
+        const dy = y - current.anchor.y;
+        const length = Math.hypot(dx, dy);
+        const distances = current.eyes.map((eye) =>
+          Math.abs(dx * (eye.y - current.anchor.y) - dy * (eye.x - current.anchor.x)) / length / eye.radius
+        );
+        return { y, direction, distances, error: Math.max(...distances) };
+      }
+
+      function grade(current) {
+        const { y, direction, error, distances } = current.sample;
+        return {
+          hit: error <= 1,
+          perfect: error <= .6,
+          almost: error <= 1.27,
+          partial: distances.length === 2 && distances.some((distance) => distance <= 1),
+          early: (current.idealY - y) * direction > 0,
+        };
+      }
+
+      function multiplier(streak) {
+        return Math.min(3, 1 + Math.floor(Math.max(0, streak - 1) / 3));
+      }
+
+      function points(perfect, double, streak) {
+        return ((perfect ? 150 : 100) + (double ? 50 : 0)) * multiplier(streak);
+      }
+
+      function refreshRecord() {
+        $("best-score").textContent = save.best ? number.format(save.best) : "—";
+        $("best-score").toggleAttribute("data-empty", save.best === 0);
+      }
+
+      function refreshHud() {
+        const score = run?.score ?? 0;
+        const streak = run?.streak ?? 0;
+        const remaining = Math.max(0, Math.ceil(duration - (run?.elapsed ?? 0)));
+        $("score").textContent = number.format(score);
+        $("streak").textContent = streak + " × " + multiplier(streak);
+        $("streak").toggleAttribute("data-combo", streak >= 4);
+        $("combo-note").textContent = streak < 4 ? (4 - streak) + " hits to 2× points" :
+          streak < 7 ? (7 - streak) + " hits to 3× points" : "3× points while your streak holds";
+        [...$("combo-display").children].forEach((segment, index) => segment.classList.toggle("filled", index < streak));
+        if (remaining !== previousClock) {
+          $("timer").textContent = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
+          $("timer").toggleAttribute("data-urgent", remaining <= 10 && remaining > 0);
+          previousClock = remaining;
+        }
+      }
+
+      function setMode(next) {
+        mode = next;
+        document.body.dataset.state = next;
+        const shown = next === "paused" ? pausedMode : next;
+        $("welcome").hidden = shown !== "ready";
+        $("practice-panel").hidden = shown !== "tutorial";
+        $("run-panel").hidden = shown !== "playing";
+        $("results").hidden = shown !== "finished";
+        $("record").hidden = shown === "finished";
+        $("pause-overlay").hidden = next !== "paused";
+        $("pause").hidden = next !== "playing" && next !== "tutorial";
+        $("skip").hidden = next !== "tutorial";
+        $("practice").hidden = next !== "ready" && next !== "finished";
+        $("new-best").hidden = !run?.record || shown !== "playing";
+        $("board-tag").textContent = { ready: "Ready", tutorial: "Practice", playing: "In play", paused: "Paused", finished: "Complete" }[next];
+        const action = touchInput.matches ? "Tap" : "Click or press Space";
+        $("play-hint").textContent = {
+          ready: action + " to play", tutorial: action + " when the eye lights up", playing: action + " to weave",
+          paused: "Clock paused", finished: action + " to play again",
+        }[next];
+        arena.setAttribute("aria-label", { ready: "Play Loomwake", tutorial: "Practice a weave", playing: "Weave thread", paused: "Game paused", finished: "Play another run" }[next]);
+        arena.setAttribute("aria-disabled", String(next === "paused"));
+        arena.tabIndex = next === "paused" ? -1 : 0;
+        lastFrame = performance.now();
+        dirty = true;
+      }
+
+      function resetBoard() {
+        seed = 484852;
+        feedback = null;
+        between = 0;
+        pendingPracticeStart = false;
+        traces = [];
+        particles = [];
+        $("shot-feedback").textContent = "";
+        $("share-status").hidden = true;
+      }
+
+      function startPractice() {
+        unlockAudio();
+        resetBoard();
+        run = null;
+        shot = makeShot(0, 330, 280, practiceTier, 1);
+        setMode("tutorial");
+        refreshHud();
+        arena.focus({ preventScroll: true });
+        announce("Practice. Tap or press Space when the eye lights up.");
+      }
+
+      function startRun() {
+        unlockAudio();
+        resetBoard();
+        save.tutorialDone = true;
+        persist();
+        run = {
+          elapsed: 0, score: 0, streak: 0, longest: 0, attempts: 0, hits: 0, perfects: 0,
+          early: 0, late: 0, record: false,
+        };
+        shot = makeShot(0, 330, 280, tiers[0], 1);
+        setMode("playing");
+        updateTargetNote();
+        refreshHud();
+        arena.focus({ preventScroll: true });
+        sound("start");
+        announce("Run started. You have 60 seconds.");
+      }
+
+      function play() {
+        if (save.tutorialDone) startRun();
+        else startPractice();
+      }
+
+      function announce(message) {
+        $("announcement").textContent = message;
+      }
+
+      function updateTargetNote() {
+        $("run-rule").textContent = shot.eyes.length === 2 ? "Thread both eyes with one tap." : "Thread the eye to score.";
+      }
+
+      function pause(hidden = false) {
+        if (mode !== "playing" && mode !== "tutorial") return;
+        pausedMode = mode;
+        suspendedByVisibility = hidden;
+        $("pause-note").textContent = hidden ? "Resume when you’re ready to return." : "Your weave is waiting.";
+        setMode("paused");
+        if (!hidden) $("resume").focus({ preventScroll: true });
+        announce("Game paused.");
+      }
+
+      function resume() {
+        if (mode !== "paused" || document.hidden) return;
+        unlockAudio();
+        suspendedByVisibility = false;
+        setMode(pausedMode);
+        arena.focus({ preventScroll: true });
+        announce("Game resumed.");
+      }
+
+      function finish() {
+        run.elapsed = duration;
+        completedRuns += 1;
+        between = 0;
+        feedback = null;
+        $("shot-feedback").textContent = "";
+        setMode("finished");
+        refreshHud();
+        $("result-score").textContent = number.format(run.score);
+        $("result-note").textContent = run.record ? "New personal best!" :
+          save.best > 0 ? "Personal best " + number.format(save.best) : "Your first score is waiting.";
+        $("result-accuracy").textContent = (run.attempts ? Math.round(run.hits / run.attempts * 100) : 0) + "%";
+        $("result-perfects").textContent = number.format(run.perfects);
+        $("result-streak").textContent = number.format(run.longest);
+        $("result-coaching").textContent = coaching();
+        $("session-summary").textContent = completedRuns === 1 ? "1 run this session" : completedRuns + " runs this session";
+        $("replay").focus({ preventScroll: true });
+        sound("finish");
+        announce("Time’s up. Final score " + number.format(run.score) + (run.record ? ". New personal best." : "."));
+      }
+
+      function coaching() {
+        if (run.attempts === 0) return "Follow the moving end, then tap as the line touches the eye.";
+        if (run.perfects === run.attempts) return "Every weave was Perfect. See how many you can land next time.";
+        if (run.early > run.late) return "Most misses were early. Let the thread come a little closer.";
+        if (run.late > run.early) return "Most misses were late. Follow the thread as it approaches the eye.";
+        return "Aim through the center of the eye to earn more Perfects.";
+      }
+
+      function setFeedback(message, tone, lifetime = .75) {
+        feedback = { tone, age: 0, lifetime };
+        $("shot-feedback").textContent = message;
+        $("shot-feedback").dataset.tone = tone;
+      }
+
+      function fire() {
+        if (between > 0 || pendingPracticeStart || document.hidden) return;
+        unlockAudio();
+        const result = grade(shot);
+        const positive = result.perfect ? "perfect" : "hit";
+        const timing = result.early ? "Early" : "Late";
+        if (mode === "tutorial") {
+          if (result.hit) {
+            confirmWeave(positive);
+            between = .52;
+            pendingPracticeStart = true;
+            setFeedback("Threaded!", positive, .54);
+            announce("Threaded. Your run is starting.");
+          } else {
+            setFeedback((result.almost ? "Almost · " : "") + timing, "miss", .62);
+            sound("miss");
+            announce(timing + ". Try again as the thread crosses the eye.");
+          }
+          return;
+        }
+
+        run.attempts += 1;
+        if (result.hit) {
+          run.hits += 1;
+          run.streak += 1;
+          run.longest = Math.max(run.streak, run.longest);
+          if (result.perfect) run.perfects += 1;
+          const value = points(result.perfect, shot.eyes.length === 2, run.streak);
+          run.score += value;
+          if (run.score > save.best) {
+            save.best = run.score;
+            persist();
+            if (run.score === save.best) {
+              run.record = true;
+              $("new-best").hidden = false;
+            }
+            refreshRecord();
+          }
+          confirmWeave(positive);
+          const label = result.perfect ? "Perfect" : shot.eyes.length === 2 ? "Double weave" : "Threaded";
+          setFeedback(label + "  +" + number.format(value), positive);
+        } else {
+          run.streak = 0;
+          if (result.early) run.early += 1;
+          else run.late += 1;
+          const label = result.partial ? "One eye · " : result.almost ? "Almost · " : "";
+          setFeedback(label + timing, "miss");
+          sound("miss");
+        }
+        between = .14;
+        refreshHud();
+        dirty = true;
+      }
+
+      function confirmWeave(tone) {
+        const color = tone === "perfect" ? amber : mint;
+        traces.push({ anchor: shot.anchor, end: { x: shot.targetX, y: shot.sample.y }, color });
+        if (traces.length > 28) traces.shift();
+        if (!reducedMotion()) {
+          for (const eye of shot.eyes) {
+            for (let index = 0; index < 12; index += 1) {
+              const angle = index / 12 * Math.PI * 2 + Math.random() * .4;
+              const speed = 29 + Math.random() * 104;
+              particles.push({ x: eye.x, y: eye.y, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, age: 0, life: .32 + Math.random() * .28, color });
+            }
+          }
+          particles = particles.slice(-96);
+        }
+        sound(tone);
+        if (save.haptics && typeof navigator.vibrate === "function") navigator.vibrate(tone === "perfect" ? 26 : 14);
+      }
+
+      function step(delta) {
+        if (mode === "ready") {
+          previewTime += delta;
+          return !reducedMotion();
+        }
+        if (mode !== "playing" && mode !== "tutorial") return false;
+        if (mode === "playing") {
+          run.elapsed += delta;
+          if (run.elapsed >= duration) {
+            finish();
+            return true;
+          }
+          const remaining = Math.ceil(duration - run.elapsed);
+          if (remaining !== previousClock) refreshHud();
+        }
+        if (feedback) {
+          feedback.age += delta;
+          if (feedback.age >= feedback.lifetime) {
+            feedback = null;
+            $("shot-feedback").textContent = "";
+          }
+        }
+        for (const particle of particles) particle.age += delta;
+        particles = particles.filter((particle) => particle.age < particle.life);
+        if (between > 0) {
+          between -= delta;
+          if (between > 0) return true;
+          if (pendingPracticeStart) {
+            startRun();
+            return true;
+          }
+          const tier = tiers[Math.min(2, Math.floor(run.elapsed / 20))];
+          shot = makeShot(1 - shot.side, shot.sample.y, shot.anchor.y, tier, run.attempts + 1);
+          updateTargetNote();
+          return true;
+        }
+        shot.age += delta;
+        shot.sample = sampleShot(shot);
+        if (mode === "tutorial") {
+          const inRange = shot.sample.error <= 1;
+          if (inRange && !shot.inRange) sound("guide");
+          if (inRange && !feedback) {
+            $("shot-feedback").textContent = "Tap now";
+            $("shot-feedback").dataset.tone = "guide";
+          }
+          if (!inRange && shot.inRange && !feedback) $("shot-feedback").textContent = "";
+          shot.inRange = inRange;
+        }
+        return true;
+      }
+
+      function fitCanvas() {
+        const rect = arena.getBoundingClientRect();
+        const ratio = Math.min(2, devicePixelRatio || 1);
+        view = { width: rect.width, height: rect.height, ratio };
+        canvas.width = Math.round(view.width * ratio);
+        canvas.height = Math.round(view.height * ratio);
+        dirty = true;
+      }
+
+      function stroke(x1, y1, x2, y2, color, size = 1) {
+        context.beginPath();
+        context.moveTo(x1, y1);
+        context.lineTo(x2, y2);
+        context.lineWidth = size;
+        context.strokeStyle = color;
+        context.stroke();
+      }
+
+      function disc(x, y, radius, color) {
+        context.beginPath();
+        context.arc(x, y, radius, 0, 2 * Math.PI);
+        context.fillStyle = color;
+        context.fill();
+      }
+
+      function ring(x, y, radius, color, size = 1) {
+        context.beginPath();
+        context.arc(x, y, radius, 0, 2 * Math.PI);
+        context.strokeStyle = color;
+        context.lineWidth = size;
+        context.stroke();
+      }
+
+      function drawRail(x) {
+        stroke(x, lower, x, upper, "#8394bd73", 1);
+        for (let mark = 0; mark <= 16; mark += 1) {
+          const y = lower + mark / 16 * (upper - lower);
+          const length = mark % 4 === 0 ? 6 : 2.6;
+          stroke(x - length, y, x + length, y, mark % 4 === 0 ? "#b4c5ed76" : "#a0abcc42");
+        }
+        disc(x, lower, 2.7, "#a8b9d1");
+        disc(x, upper, 2.7, "#a8b9d1");
+      }
+
+      function drawEye(eye, inRange, tone = mint) {
+        const { x, y, radius } = eye;
+        disc(x, y, radius + 7, inRange ? tone + "23" : "#a8f4cf0c");
+        disc(x, y, radius, inRange ? tone + "29" : "#152832");
+        ring(x, y, radius + 5, tone + "42");
+        ring(x, y, radius, inRange ? tone : "#b3e7d1", inRange ? 2 : 1.4);
+        stroke(x - 5, y, x + 5, y, tone + "ac", 1);
+        stroke(x, y - 5, x, y + 5, tone + "ac", 1);
+        disc(x, y, 2, "#e7fff1");
+      }
+
+      function drawMissEdge(eye, end) {
+        const { anchor } = shot;
+        const dx = end.x - anchor.x;
+        const dy = end.y - anchor.y;
+        const projection = ((eye.x - anchor.x) * dx + (eye.y - anchor.y) * dy) / (dx * dx + dy * dy);
+        const direction = Math.atan2(anchor.y + dy * projection - eye.y, anchor.x + dx * projection - eye.x);
+        context.beginPath();
+        context.arc(eye.x, eye.y, eye.radius + 3, direction - .6, direction + .6);
+        context.strokeStyle = rose;
+        context.lineWidth = 2.3;
+        context.stroke();
+      }
+
+      function drawThread(anchor, end, tone, glow) {
+        stroke(anchor.x, anchor.y, end.x, end.y, tone + "15", 11);
+        stroke(anchor.x, anchor.y, end.x, end.y, tone + "3b", 5);
+        stroke(anchor.x, anchor.y, end.x, end.y, tone, 1.8);
+        disc(anchor.x, anchor.y, 7, "#193434");
+        ring(anchor.x, anchor.y, 7, tone, 1.3);
+        disc(anchor.x, anchor.y, 2.8, tone);
+        if (glow) disc(end.x, end.y, 11, tone + "24");
+        disc(end.x, end.y, 5, tone);
+        disc(end.x, end.y, 2.1, "#ecfff5");
+      }
+
+      function drawPreview() {
+        for (let index = 0; index < 18; index += 1) {
+          const reverse = index % 2 === 1;
+          const strand = Math.floor(index / 2);
+          const leftY = reverse ? 161 + strand * 18 : 418 - strand * 15;
+          const rightY = reverse ? 388 - strand * 12 : 145 + strand * 14;
+          const gradient = context.createLinearGradient(rails[0], 0, rails[1], 0);
+          gradient.addColorStop(0, reverse ? "#b196fa2b" : "#83d8cc64");
+          gradient.addColorStop(.48, reverse ? "#c0a8ff66" : "#81d8d28a");
+          gradient.addColorStop(1, reverse ? "#e8a1b868" : "#91b0fa24");
+          stroke(rails[0], leftY, rails[1], rightY, gradient, 1.25);
+          disc(rails[0], leftY, 1.8, reverse ? "#b196fa72" : "#83d8cc8b");
+          disc(rails[1], rightY, 1.8, reverse ? "#e8a1b8a2" : "#91b0fa7f");
+        }
+        const ripple = reducedMotion() ? 0 : Math.sin(previewTime * 1.8) * 16;
+        const anchor = { x: rails[0], y: 370 };
+        const end = { x: rails[1], y: 186 + ripple };
+        const eye = { x: 240, y: 278, radius: 17 };
+        drawEye(eye, true);
+        drawThread(anchor, end, mint, true);
+        const flecks = [[225, 249, 1.2], [269, 298, 1.5], [261, 242, .9], [213, 292, 1.1], [283, 269, 1.2]];
+        for (const [x, y, size] of flecks) disc(x, y, size, "#c7f4e195");
+      }
+
+      function draw() {
+        if (!view.width || !view.height) return;
+        const { width: pixelWidth, height: pixelHeight, ratio } = view;
+        const scale = Math.min(pixelWidth / (width + 12), pixelHeight / height);
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        context.clearRect(0, 0, pixelWidth, pixelHeight);
+        context.translate((pixelWidth - width * scale) / 2, (pixelHeight - height * scale) / 2);
+        context.scale(scale, scale);
+        context.lineCap = "round";
+        if (!reducedMotion() && mode === "playing" && feedback?.tone === "perfect" && feedback.age < .115) {
+          context.translate(Math.sin(feedback.age * 175) * (1 - feedback.age / .115) * 1.35, 0);
+        }
+        drawRail(rails[0]);
+        drawRail(rails[1]);
+        if (mode === "ready") {
+          drawPreview();
+          return;
+        }
+        for (let index = 0; index < traces.length; index += 1) {
+          const trace = traces[index];
+          const opacity = (.15 + .48 * (index + 1) / traces.length) * (mode === "finished" ? 1 : .74);
+          context.globalAlpha = opacity;
+          stroke(trace.anchor.x, trace.anchor.y, trace.end.x, trace.end.y, trace.color, 1.25);
+          disc(trace.end.x, trace.end.y, 2.4, trace.color);
+        }
+        context.globalAlpha = 1;
+        if (shot && mode !== "finished") {
+          const end = { x: shot.targetX, y: shot.sample.y };
+          for (const [index, eye] of shot.eyes.entries()) {
+            const near = shot.sample.distances[index] <= 1;
+            const tone = between > 0 && feedback?.tone === "miss" && !near ? rose : mint;
+            drawEye(eye, near, tone);
+            if (tone === rose && shot.sample.distances[index] <= 1.27) drawMissEdge(eye, end);
+          }
+          const tone = between > 0 ? { hit: mint, miss: rose, perfect: amber }[feedback?.tone] ?? mint : mint;
+          drawThread(shot.anchor, end, tone, shot.sample.error <= 1);
+        }
+        if (mode !== "finished") {
+          for (const particle of particles) {
+            context.globalAlpha = 1 - particle.age / particle.life;
+            disc(particle.x + particle.dx * particle.age, particle.y + particle.dy * particle.age, 1.7, particle.color);
+          }
+        }
+        context.globalAlpha = 1;
+      }
+
+      function frame(now) {
+        const delta = lastFrame === null ? 0 : Math.max(0, now - lastFrame) / 1000;
+        lastFrame = now;
+        const changed = step(delta);
+        if (changed || dirty) {
+          draw();
+          dirty = false;
+        }
+        requestAnimationFrame(frame);
+      }
+
+      function activateArena() {
+        if (mode === "ready") play();
+        else if (mode === "finished") startRun();
+        else if (mode === "playing" || mode === "tutorial") fire();
+      }
+
+      function setSound(enabled) {
+        persist({ sound: enabled });
+        refreshPreferences();
+        if (enabled) {
+          unlockAudio();
+          sound("guide");
+        }
+      }
+
+      async function shareScore() {
+        const text = "I scored " + number.format(run.score) + " in Loomwake with a " + run.longest + "-weave streak.";
+        const url = location.protocol === "https:" && location.hostname.endsWith(".github.io") ?
+          new URL(location.pathname, location.origin).href : "";
+        const payload = { title: "Loomwake", text, ...(url ? { url } : {}) };
+        const copy = url ? text + " " + url : text;
+        if (typeof navigator.share === "function") {
+          try {
+            await navigator.share(payload);
+            return;
+          } catch (error) {
+            if (error.name === "AbortError") return;
+          }
+        }
+        try {
+          await navigator.clipboard.writeText(copy);
+          $("share-status").hidden = false;
+          $("share-status").textContent = "Score copied.";
+        } catch {
+          $("share-text").value = copy;
+          $("share-dialog").showModal();
+          $("share-text").select();
+        }
+      }
+
+      if (!context) {
+        $("canvas-error").hidden = false;
+        $("play").disabled = true;
+        $("practice").disabled = true;
+        arena.disabled = true;
+        return;
+      }
+
+      $("play").addEventListener("click", play);
+      $("practice").addEventListener("click", startPractice);
+      $("skip").addEventListener("click", startRun);
+      $("replay").addEventListener("click", startRun);
+      $("share").addEventListener("click", shareScore);
+      arena.addEventListener("click", activateArena);
+      $("pause").addEventListener("click", () => pause());
+      $("resume").addEventListener("click", resume);
+      $("sound-button").addEventListener("click", () => setSound(!save.sound));
+      $("sound-setting").addEventListener("change", (event) => setSound(event.target.checked));
+      $("settings-button").addEventListener("click", () => {
+        pause();
+        $("settings").showModal();
+      });
+      $("motion-setting").addEventListener("change", (event) => {
+        persist({ reducedMotion: event.target.checked });
+        refreshPreferences();
+      });
+      $("haptic-setting").addEventListener("change", (event) => {
+        persist({ haptics: event.target.checked });
+        refreshPreferences();
+      });
+      $("haptic-row").hidden = typeof navigator.vibrate !== "function";
+      motionPreference.addEventListener?.("change", refreshPreferences);
+      window.addEventListener("storage", (event) => {
+        if (event.key !== storageKey || !event.newValue) return;
+        const current = loadSave();
+        if (!current) return;
+        if (current.best < save.best || save.tutorialDone && !current.tutorialDone) persist();
+        else mergeSaved(current);
+        refreshRecord();
+        refreshPreferences();
+      });
+      document.addEventListener("visibilitychange", () => {
+        lastFrame = null;
+        if (document.hidden) pause(true);
+        else if (mode === "paused" && suspendedByVisibility && !$("settings").open) {
+          $("resume").focus({ preventScroll: true });
+        }
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || $("settings").open || $("share-dialog").open) return;
+        const key = event.key.toLowerCase();
+        if (!event.repeat && (key === "escape" || key === "p")) {
+          if (mode === "paused") resume();
+          else pause();
+          return;
+        }
+        if (key !== " " && key !== "enter") return;
+        if (event.repeat) {
+          if (arena === event.target || !event.target.closest?.("button, input, textarea, a, summary")) event.preventDefault();
+          return;
+        }
+        if (event.target.closest?.("button, input, textarea, a, summary")) return;
+        if (mode !== "paused") {
+          event.preventDefault();
+          activateArena();
+        }
+      });
+      if (typeof ResizeObserver === "function") new ResizeObserver(fitCanvas).observe(arena);
+      else window.addEventListener("resize", fitCanvas);
+      refreshRecord();
+      refreshHud();
+      refreshPreferences();
+      fitCanvas();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
