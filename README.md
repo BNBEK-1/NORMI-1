@@ -1,0 +1,2 @@
+# NORMI-1
+A NEW GAME
