@@ -2,12 +2,14 @@
 
 You've got 60 seconds to weave as many threads as you can. Tap as the thread crosses the glowing eye. The moving end pins down, the other end swings free, and you've already set up your next shot.
 
+[Download Loomwake](https://github.com/BNBEK-1/NORMI-1/archive/refs/heads/main.zip) · Unzip it and open `index.html` on your phone or computer.
+
 ![A Loomwake run with a glowing green thread and an eight-shot streak](screenshots/loomwake-play.png)
 
 ## How to play
 
 1. Hit **Play** and land the practice shot to start the clock.
-2. **Tap, click, or press Space or Enter** as the thread passes through the eye. Missed your moment? The thread swings back for another pass.
+2. **Tap, click, or press Space or Enter** as the thread passes through the eye. If the thread has already swept past, wait for it to swing back.
 3. Later in the run you'll see two eyes at once. Line up the thread so it passes through both before you tap.
 
 ## Chase a streak
